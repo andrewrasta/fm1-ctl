@@ -17,7 +17,13 @@ o2 = ["dsp/gm.c", "dsp/eas/eas_chorus.c", "dsp/eas/eas_chorusdata.c", "dsp/eas/e
       "dsp/eas/eas_smf.c", "dsp/eas/eas_smfdata.c", "dsp/eas/eas_sndlibmgt.c", "dsp/eas/eas_voicemgt.c",
       "dsp/eas/eas_wtengine.c", "dsp/eas/eas_wtsynth.c", "dsp/eas/wt_200k_G.c"]
 # the site
-tagline = "A MIDI controller for the FM-1"
+title = "CTL-1"
+author = "Charles Vestal"
+tagline = "A MIDI controller for the FM-1 and SMK-37"
+description = "Dedicated USB, Bluetooth, and 3.5mm TRS MIDI controller with scale/chord modes, arpeggiator, 4-track Euclidean sequencer, CC banks, and built-in GM monitor synth."
+tags = ["midi", "controller", "sequencer"]
+install = "https://andrewrasta.github.io/smk37/?fw=ctl1"
+screenshot = "docs/img/screen-play.png"
 repo = "https://github.com/charlesvestal/fm1-ctl"
 licence = "MPL-2.0"
 credits = "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments); the sounds are Sonivox EAS."

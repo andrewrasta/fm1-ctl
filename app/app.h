@@ -14,7 +14,11 @@
 /* the store: the settings at 0xFC000 (Felucca's FL_GLOB), the panel calibration at 0xDC000, the Bluetooth stack's
  * syscfg (its address) at 0xDE000 */
 enum { OBJ_PROJ, OBJ_PANEL, OBJ_BLE, OBJ_NOBJ };
+#if PLAT_SMK37
+#define APP_STORE_MAP {0xEB000u, 0xDC000u, 0xDE000u}
+#else
 #define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDE000u}
+#endif
 
 /* MIDI routing beside plat.h's ports: Ctl sends through ctl_send (app.c), which also plays the onboard synth */
 #define TO_SYNTH (1u << 4)               /* the onboard GM synth (when Sound is on) */

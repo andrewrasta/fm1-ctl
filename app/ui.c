@@ -292,11 +292,43 @@ static void key_up(int k)
     ui.kn[k] = 0;
 }
 
+#if PLAT_SMK37
+static uint8_t smk_ext_mode[37], smk_ext_note[37];
+static void smk_ext_down(int k37, uint32_t vel)
+{
+    int v = 48 + k37 + 12 * proj.octave;
+    char *b;
+    if (v < 0 || v >= 128)
+        return;
+    smk_ext_note[k37] = (uint8_t)v;
+    smk_ext_mode[k37] = proj.arp_on ? KM_ARP : KM_NOTES;
+    if (proj.arp_on)
+        arp_press(v);
+    else
+        play(0x90u, (uint32_t)v, vel);
+    b = put_note(put_s(ui.last, "Note "), v);
+    if (!proj.arp_on)
+        put_u(put_s(b, "  "), vel);
+}
+static void smk_ext_up(int k37)
+{
+    if (smk_ext_mode[k37] == KM_ARP)
+        arp_release(smk_ext_note[k37]);
+    else if (smk_ext_mode[k37] == KM_NOTES)
+        play(0x80u, smk_ext_note[k37], 0);
+    smk_ext_mode[k37] = KM_NONE;
+}
+#endif
+
 static void all_keys_up(void)
 {
     int k;
     for (k = 0; k < NKEYS; k++)
         key_up(k);
+#if PLAT_SMK37
+    for (k = 0; k < 37; k++)
+        smk_ext_up(k);
+#endif
 }
 
 static void panic(void)
@@ -896,8 +928,79 @@ static void master_pot(void)
 
 static void input(void)
 {
-    uint32_t btn = plat_buttons(), keys = plat_keys(), ch, i;
+    uint32_t btn = plat_buttons(), ch, i;
     int32_t e;
+#if PLAT_SMK37
+    static uint64_t smk_keys37;
+    static int pb_was, mod_was = -1, ped_was = -1;
+    uint64_t keys37 = plat_keys37();
+    uint64_t retrig = plat_keys37_retrig();
+    uint64_t ch37 = keys37 ^ smk_keys37;
+    uint32_t keys = (uint32_t)((keys37 >> 5) & ((1ull << NKEYS) - 1u));
+    smk_keys37 = keys37;
+    ui.keys = keys;
+    for (i = 0; i < 37u; i++) {
+        uint64_t bit = 1ull << i;
+        int down = (keys37 & bit) != 0;
+        int changed = (ch37 & bit) != 0;
+        int re = down && ((retrig & bit) != 0);
+        if (!changed && !re)
+            continue;
+        uint32_t v = proj.touch ? (uint32_t)plat_key_vel((int)i) : proj.vel;
+        if (!v)
+            v = proj.vel;
+        if (down)
+            ui.last_vel = (uint8_t)v;
+        if (i >= 5u && i < 5u + NKEYS) {
+            int k = (int)(i - 5u);
+            if (re) {
+                if (ui.view != V_SEQ) {
+                    key_up(k);
+                    key_down(k, v);
+                }
+            } else if (down) {
+                if (ui.view == V_SEQ)
+                    seq_key(k);
+                else
+                    key_down(k, v);
+            } else {
+                key_up(k);
+            }
+        } else if (ui.view != V_SEQ) {
+            if (re) {
+                smk_ext_up((int)i);
+                smk_ext_down((int)i, v);
+            } else if (down) {
+                smk_ext_down((int)i, v);
+            } else {
+                smk_ext_up((int)i);
+            }
+        }
+    }
+    {
+        int pb = plat_wheel(PLAT_WHEEL_PITCH);
+        int mod = plat_wheel(PLAT_WHEEL_MOD);
+        int ped = plat_pedal();
+        if (pb != pb_was) {
+            uint32_t pv = (uint32_t)(pb + 8192);
+            if (pv > 16383u) pv = 16383u;
+            play(0xE0u, pv & 0x7Fu, (pv >> 7) & 0x7Fu);
+            pb_was = pb;
+        }
+        if (mod != mod_was) {
+            cc(1u, (uint32_t)(mod & 0x7Fu));
+            mod_was = mod;
+        }
+        if (ped != ped_was) {
+            cc(64u, ped ? 127u : 0u);
+            ui.sustain = (uint8_t)(ped != 0);
+            ped_was = ped;
+        }
+    }
+    if (ch37)
+        ui.act_t = plat_ms();
+#else
+    uint32_t keys = plat_keys();
     ch = keys ^ ui.keys;                 /* keys first: a note is the most urgent thing here */
     ui.keys = keys;
     for (i = 0; i < NKEYS; i++)
@@ -914,6 +1017,7 @@ static void input(void)
             }
         }
     touch_events();
+#endif
     ch = btn ^ ui.btn;
     ui.btn = btn;
     for (i = 0; i < NB; i++)

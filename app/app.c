@@ -15,8 +15,14 @@ void ctl_send(uint32_t pkt, uint32_t to)
     uint32_t f = 0;
     if (!in_tick)
         f = plat_lock();
-    if (to & (TO_USB | TO_BLE))
-        plat_midi_send(pkt, to & (TO_USB | TO_BLE));
+    if (to & (TO_USB | TO_BLE)) {
+        uint32_t dst = to & (TO_USB | TO_BLE);
+#if PLAT_SMK37
+        if (to & TO_USB)
+            dst |= TO_TRS;
+#endif
+        plat_midi_send(pkt, dst);
+    }
     if ((to & TO_SYNTH) || ((to & (TO_USB | TO_BLE)) && !(to & TO_NOSYNTH))) {
         uint32_t st = (pkt >> 8) & 0xFFu;
         if (st >= 0x80u && st < 0xF0u && (proj.sound != SOUND_OFF || st >= 0xB0u))
